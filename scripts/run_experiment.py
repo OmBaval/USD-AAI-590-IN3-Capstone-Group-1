@@ -10,6 +10,7 @@ def run(data_dir, output_dir, samples_per_year, seeds):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     rows = []
+    autoencoder_history = []
     for seed in seeds:
         print(f"Seed {seed}")
         X_train_raw, train_audit = load_training(
@@ -30,11 +31,18 @@ def run(data_dir, output_dir, samples_per_year, seeds):
             model.fit(X_train)
             fit_seconds[name] = time.perf_counter() - t0
             fitted[name] = model
+            if name == "TorchAutoencoder":
+                for item in model.history_:
+                    autoencoder_history.append({"seed": seed, **item,
+                        "epochs_trained": model.epochs_trained_,
+                        "best_validation_loss": model.best_validation_loss_})
 
-        thresholds = {
-            name: float(np.quantile(model.score_samples(X_train), 0.99))
-            for name, model in fitted.items()
-        }
+        thresholds = {}
+        for name, model in fitted.items():
+            calibration_scores = (model.calibration_scores_
+                                  if name == "TorchAutoencoder"
+                                  else model.score_samples(X_train))
+            thresholds[name] = float(np.quantile(calibration_scores, 0.99))
 
         for year, pack in tests.items():
             X_test = prep.transform(pack["X_raw"]).astype(np.float32)
@@ -57,6 +65,9 @@ def run(data_dir, output_dir, samples_per_year, seeds):
                 })
                 rows.append(metrics)
     result = pd.DataFrame(rows)
+    pd.DataFrame(autoencoder_history).to_csv(
+        output_dir / "autoencoder_training_history.csv", index=False
+    )
     result.to_csv(output_dir / "metrics_by_year_seed.csv", index=False)
     summary = result.groupby(["model", "split"], as_index=False).agg(
         roc_auc_mean=("roc_auc", "mean"), roc_auc_std=("roc_auc", "std"),

@@ -130,7 +130,8 @@ def build_models(seed=42):
         "IsolationForest": IsolationForest(n_estimators=100, max_samples=256,
              contamination="auto", random_state=seed, n_jobs=-1),
         "HBOS": HBOS(bins=10),
-        "PCAReconstruction": PCAReconstruction(n_components=20, random_state=seed)
+        "PCAReconstruction": PCAReconstruction(n_components=20, random_state=seed),
+        "TorchAutoencoder": TorchAutoencoder(random_state=seed)
     }
 
 def evaluate_scores(y, scores, threshold):
@@ -169,3 +170,108 @@ def psi_categorical(reference, current):
     pa=np.clip(pa,1e-6,None); pb=np.clip(pb,1e-6,None)
     pa=pa/pa.sum(); pb=pb/pb.sum()
     return float(np.sum((pb-pa)*np.log(pb/pa)))
+
+
+class TorchAutoencoder:
+    """Fully connected autoencoder trained only on normal observations.
+
+    Architecture: input -> 128 -> 32 -> 128 -> input.
+    Anomaly score: per-row mean squared reconstruction error.
+    """
+    def __init__(self, random_state=42, epochs=12, batch_size=1024,
+                 learning_rate=1e-3, patience=3, device="cpu"):
+        self.random_state = random_state
+        self.epochs = epochs
+        self.batch_size = batch_size
+        self.learning_rate = learning_rate
+        self.patience = patience
+        self.device = device
+
+    def fit(self, X):
+        import copy
+        import torch
+        from torch import nn
+        from torch.utils.data import DataLoader, TensorDataset
+
+        torch.manual_seed(self.random_state)
+        np.random.seed(self.random_state)
+        torch.set_num_threads(min(4, torch.get_num_threads()))
+        self.device_ = torch.device(self.device)
+        X = np.asarray(X, dtype=np.float32)
+        rng = np.random.default_rng(self.random_state)
+        order = rng.permutation(len(X))
+        n_val = max(1, int(0.10 * len(X)))
+        val_idx, train_idx = order[:n_val], order[n_val:]
+        X_train = torch.from_numpy(X[train_idx])
+        X_val = torch.from_numpy(X[val_idx])
+
+        class Network(nn.Module):
+            def __init__(self, input_dim):
+                super().__init__()
+                self.encoder = nn.Sequential(
+                    nn.Linear(input_dim, 128), nn.ReLU(),
+                    nn.Linear(128, 32), nn.ReLU()
+                )
+                self.decoder = nn.Sequential(
+                    nn.Linear(32, 128), nn.ReLU(),
+                    nn.Linear(128, input_dim)
+                )
+            def forward(self, x):
+                return self.decoder(self.encoder(x))
+
+        self.model_ = Network(X.shape[1]).to(self.device_)
+        optimizer = torch.optim.Adam(self.model_.parameters(), lr=self.learning_rate)
+        loss_fn = nn.MSELoss()
+        loader = DataLoader(TensorDataset(X_train), batch_size=self.batch_size,
+                            shuffle=True, drop_last=False)
+        best_loss, best_state, stale = float("inf"), None, 0
+        self.history_ = []
+        for epoch in range(self.epochs):
+            self.model_.train()
+            train_losses = []
+            for (batch,) in loader:
+                batch = batch.to(self.device_)
+                optimizer.zero_grad(set_to_none=True)
+                reconstruction = self.model_(batch)
+                loss = loss_fn(reconstruction, batch)
+                loss.backward()
+                optimizer.step()
+                train_losses.append(float(loss.detach().cpu()))
+            self.model_.eval()
+            with torch.no_grad():
+                val_batch = X_val.to(self.device_)
+                val_loss = float(loss_fn(self.model_(val_batch), val_batch).cpu())
+            train_loss = float(np.mean(train_losses))
+            self.history_.append({"epoch": epoch + 1,
+                                  "train_loss": train_loss,
+                                  "validation_loss": val_loss})
+            if val_loss < best_loss - 1e-7:
+                best_loss = val_loss
+                best_state = copy.deepcopy(self.model_.state_dict())
+                stale = 0
+            else:
+                stale += 1
+                if stale >= self.patience:
+                    break
+        if best_state is not None:
+            self.model_.load_state_dict(best_state)
+        self.model_.eval()
+        self.input_dim_ = X.shape[1]
+        self.best_validation_loss_ = best_loss
+        self.epochs_trained_ = len(self.history_)
+        # Use the held-out normal validation partition for threshold calibration.
+        self.calibration_scores_ = self.score_samples(X[val_idx])
+        return self
+
+    def score_samples(self, X):
+        import torch
+        X = np.asarray(X, dtype=np.float32)
+        self.model_.eval()
+        scores = []
+        with torch.no_grad():
+            for start in range(0, len(X), self.batch_size):
+                batch = torch.from_numpy(X[start:start+self.batch_size]).to(self.device_)
+                reconstruction = self.model_(batch)
+                per_row = torch.mean((reconstruction - batch) ** 2, dim=1)
+                scores.append(per_row.cpu().numpy())
+        return np.concatenate(scores) if scores else np.array([], dtype=float)

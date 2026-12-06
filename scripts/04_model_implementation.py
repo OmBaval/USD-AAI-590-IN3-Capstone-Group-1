@@ -3,7 +3,7 @@
 
 # # 04 — Lightweight Model Implementation
 # 
-# This notebook fits four unsupervised anomaly detectors using normal training data only and inspects their score distributions on a held-out IID sample.
+# This notebook fits five unsupervised anomaly detectors using normal training data only and inspects their score distributions on a held-out IID sample.
 
 # In[1]:
 
@@ -12,6 +12,7 @@ from pathlib import Path
 import sys, time, warnings
 import numpy as np, pandas as pd
 sys.path.insert(0,str(Path.cwd()))
+sys.path.insert(0,str(Path.cwd().parent))
 from src.research_pipeline import *
 warnings.filterwarnings("ignore")
 DATA_DIR=find_data_dir()
@@ -48,9 +49,11 @@ display(pd.DataFrame(model_rows))
 
 thresholds=[]
 for name,model in fitted_models.items():
-    s=model.score_samples(X_train)
-    thresholds.append({"model":name,"training_normal_q99":float(np.quantile(s,.99)),
-                       "training_score_mean":float(s.mean()),"training_score_std":float(s.std())})
+    calibration = (model.calibration_scores_ if name=="TorchAutoencoder"
+                   else model.score_samples(X_train))
+    thresholds.append({"model":name,"training_normal_q99":float(np.quantile(calibration,.99)),
+                       "calibration_score_mean":float(calibration.mean()),
+                       "calibration_score_std":float(calibration.std())})
 display(pd.DataFrame(thresholds))
 
 
@@ -62,3 +65,5 @@ display(pd.DataFrame(thresholds))
 # - **PCA reconstruction:** mean squared reconstruction error using 20 principal components.
 # 
 # Hyperparameters are baseline settings and are not tuned on test labels.
+# 
+# - **PyTorch autoencoder:** fully connected 312–128–32–128–312 network trained on normal traffic with Adam and mean-squared reconstruction loss. A held-out normal validation partition supports early stopping and threshold calibration.
