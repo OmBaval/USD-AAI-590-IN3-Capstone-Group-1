@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this research repository, please cite the AnoShift benchmark and the repository."
+title: "Evaluating Lightweight Time-Series Anomaly Detection Under Distribution Shift"
+type: software
+authors:
+  - family-names: Baval
+    given-names: Om
+version: 1.0.0
+date-released: 2026-12-06
+repository-code: "https://github.com/<YOUR-USERNAME>/<YOUR-REPOSITORY>"
