@@ -1,3 +1,7 @@
+# Tested project dependencies are intentionally expressed as minimum versions.
+# For a fully reproducible submission, also record the exact environment used
+# for the final successful experiment (for example, with pip freeze).
+
 numpy>=1.24
 pandas>=2.0
 scikit-learn>=1.3
@@ -8,5 +12,4 @@ nbformat>=5.9
 nbconvert>=7.0
 reportlab>=4.0
 Pillow>=10.0
-
 torch>=2.2

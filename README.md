@@ -1,122 +1,78 @@
 # Evaluating Lightweight Time-Series Anomaly Detection Under Distribution Shift
 
-A reproducible research repository for the AnoShift / Kyoto-2006+ intrusion-detection benchmark. It includes the supplied compressed CSV datasets, seven executed Jupyter notebooks, equivalent Python scripts, reusable model/preprocessing code, experiment outputs, figures, and PDF exports of every notebook.
+**AAI-590 Capstone — Group 1**
+
+This repository studies how lightweight unsupervised anomaly detectors behave when network-traffic data changes over time. The experiments use the Kyoto-2006+ data distributed with the AnoShift benchmark and compare four classical detectors with a PyTorch autoencoder.
+
+## Research question
+
+How reliably do lightweight unsupervised anomaly-detection methods generalize from historical normal traffic to observations drawn from the same period and later periods with distribution shift?
 
 ## Repository contents
 
 ```text
-AnoShift-Distribution-Shift-Research/
-├── data/                         # All 20 supplied .csv.gz files
-├── notebooks/                    # Seven executed .ipynb notebooks
-├── scripts/                      # .py equivalents of notebooks + CLI runner
+.
+├── data/                 # 20 compressed CSV subset files (if retained in this clone)
+├── notebooks/            # Seven Jupyter notebooks
+├── scripts/              # Python exports and helper/experiment scripts
 ├── src/
-│   ├── research_pipeline.py       # Shared preprocessing, models and metrics
-│   ├── run_experiment.py          # Reproducible five-model CLI runner
-│   └── run_autoencoder_experiment.py # Focused PyTorch experiment runner
-├── results/                       # Dataset audit, per-year metrics, summaries, PSI
-├── plots/                         # Saved research figures
-├── reports/
-│   ├── 01_data_exploration.pdf
-│   ├── 02_preprocessing.pdf
-│   ├── 03_distribution_shift.pdf
-│   ├── 04_model_implementation.pdf
-│   ├── 05_model_evaluation.pdf
-│   ├── 06_comparative_analysis.pdf
-│   ├── 07_autoencoder_deep_learning.pdf
-│   └── All_Executed_Notebooks.pdf # Combined PDF
-├── docs/                          # Dataset notes and execution audit
-├── requirements.txt
+│   ├── research_pipeline.py
+│   ├── run_experiment.py
+│   └── run_autoencoder_experiment.py
+├── results/              # Saved metrics, inventories, and representative outputs
+├── results_dl/           # Focused autoencoder experiment outputs, if retained
+├── plots/                # Figures generated during analysis
+├── reports/              # PDF exports of notebooks
+├── docs/                 # Dataset manifest and project documentation
 ├── DATASET_NOTICE.md
-├── CITATION.cff
-└── README.md
+├── requirements.txt
+└── CITATION.cff
 ```
 
-## Dataset files included
+The exact contents may vary by branch/release. The seven notebooks cover data exploration, preprocessing, distribution shift, model implementation, evaluation, comparative analysis, and the autoencoder extension.
 
-All 20 uploaded `.csv.gz` files are included in `data/`:
-- `2006_subset.csv.gz` through `2015_subset.csv.gz`
-- `2006_subset_valid.csv.gz` through `2015_subset_valid.csv.gz`
+## Dataset and provenance
 
-The files were copied unchanged from the supplied uploads. `docs/data_sha256_manifest.csv` records file sizes and SHA-256 checksums.
+The project uses 20 compressed CSV subset files associated with the Kyoto-2006+ / AnoShift benchmark. The original Zenodo record describes the benchmark and provides the source dataset (8.1 GB): <https://doi.org/10.5281/zenodo.7311018>.
 
-## Primary temporal evaluation protocol
+The repository's compressed subset files are not the full 8.1 GB source archive. The primary experiment samples observations from the supplied subset files. See [DATASET_NOTICE.md](DATASET_NOTICE.md) for attribution, license information, and redistribution notes. See `docs/data_sha256_manifest.csv` for recorded file sizes and SHA-256 hashes.
 
-The primary experiment follows the AnoShift temporal evaluation grouping:
+## Experimental protocol
 
-| Group | Years | Files |
-|---|---|---|
-| Training | 2006–2010 | `YYYY_subset.csv.gz` |
-| IID validation | 2006–2010 | `YYYY_subset_valid.csv.gz` |
-| NEAR OOD | 2011–2013 | `YYYY_subset.csv.gz` |
-| FAR OOD | 2014–2015 | `YYYY_subset.csv.gz` |
+The current implementation uses the following temporal grouping:
 
-The additional validation files for 2011–2015 are included and inventoried, but are not used in the primary OOD test split.
+| Role | Years | Files |
+|---|---:|---|
+| Normal-only training pool | 2006–2010 | `YYYY_subset.csv.gz` |
+| IID evaluation | 2006–2010 | `YYYY_subset_valid.csv.gz` |
+| NEAR OOD evaluation | 2011–2013 | `YYYY_subset.csv.gz` |
+| FAR OOD evaluation | 2014–2015 | `YYYY_subset.csv.gz` |
 
-## Labels and features
+The label column is `18`. Label `1` is treated as normal; labels `-1` and `-2` are treated as anomalies. The model input uses columns `0`–`13`, with categorical columns `0`, `1`, `2`, `3`, and `13`, and numeric columns `4`–`12`.
 
-- Label column: `18`
-- `1`: normal / inlier
-- `-1` and `-2`: anomaly / outlier
-- Model input: columns `0`–`13` (14 conventional benchmark features)
-- Categorical features: columns `0`, `1`, `2`, `3`, `13`
-- Numeric features: columns `4`–`12`
-- Timestamp, label, and remaining auxiliary/protocol fields are excluded from model input.
+Preprocessing uses one-hot encoding for categorical features and robust scaling for numeric features. The preprocessor is fitted on the normal-only training data. Unknown categorical levels in evaluation data are ignored.
 
-The preprocessing pipeline one-hot encodes categorical columns and robust-scales numeric columns. The preprocessor is fitted on normal training observations only; unseen test categories are ignored.
+### Sampling and interpretation
 
-## Models implemented
+The saved primary experiment uses up to 10,000 normal training observations from each training year (up to 50,000 total per seed), up to 10,000 stratified test observations per evaluation year, and seeds `42`, `123`, and `2025`.
 
-1. Robust Z-Score using median and median absolute deviation
+These are **sample-based results**, not a full-file evaluation. The reported metrics describe this implementation and sampling protocol; they should not be represented as the published AnoShift paper's benchmark results. Results may change with larger samples, different seeds, or full-dataset evaluation.
+
+## Models
+
+1. Robust Z-Score
 2. Isolation Forest
 3. Histogram-Based Outlier Score (HBOS)
 4. PCA reconstruction error
-5. PyTorch fully connected autoencoder (312–128–32–128–312), trained on normal traffic only
+5. Fully connected PyTorch autoencoder
 
-All models are trained on normal-only observations. The four classical baselines use the 99th percentile of training-normal scores. The PyTorch autoencoder uses a held-out 10% normal validation partition for early stopping and 99th-percentile threshold calibration. Test labels are used only for evaluation.
+The autoencoder architecture is 312–128–32–128–312 for the current encoded feature space. It uses ReLU hidden activations, Adam, mean-squared reconstruction loss, and normal-only training data. A held-out normal validation partition is used for early stopping and threshold calibration. The reconstruction MSE is the anomaly score.
 
-### Deep-learning extension
+The autoencoder is included as the required neural-network/deep-learning model. Its current sample-based results show a substantial decline in ROC-AUC from IID to later temporal splits; this negative result is retained rather than presented as a model advantage.
 
-The capstone now includes a fully connected PyTorch autoencoder to meet the course requirement for at least one neural-network/deep-learning-based model. Its architecture is 312 → 128 → 32 → 128 → 312, with ReLU hidden activations, Adam optimization, mean-squared reconstruction loss, batch size 1,024, up to 12 epochs, and early-stopping patience of 3. It is trained only on normal observations. Reconstruction MSE is the anomaly score.
+## Environment setup
 
-The extension was evaluated with the same 50,000-row normal training design, 10,000-row stratified test samples per year, three seeds (42, 123, 2025), and IID/NEAR/FAR chronology. The autoencoder's mean ROC-AUC was 0.809 IID, 0.423 NEAR, and 0.252 FAR. Its FAR false-positive rate at the calibrated threshold was 0.743. This is an important negative result: the autoencoder performs well on same-period traffic but does not generalize robustly to later traffic in this configuration. It is included as a required deep-learning comparator, not presented as the best detector.
-
-## Executed experiment and results
-
-The saved multi-seed experiment uses:
-- 10,000 normal training observations sampled from each training year (50,000 total per seed)
-- 10,000 stratified test observations per test year
-- Three seeds: `42`, `123`, `2025`
-- The original four baselines produced 120 model-year-seed rows; the autoencoder adds 30 rows, for 150 evaluations across five models.
-
-Primary output files:
-- `results/metrics_by_year_seed.csv` — 120 model/year/seed evaluation rows
-- `results/metrics_summary.csv` — original four-baseline mean and standard deviation by temporal split
-- `results/final_comparative_summary_with_autoencoder.csv` — five-model comparison including the autoencoder
-- `results/metrics_by_year_seed_all_models.csv` — combined 150-row per-year/per-seed evaluation table
-- `results/metrics_summary_all_models.csv` — five-model summary table
-- `results/autoencoder_metrics_by_year_seed.csv` and `results/autoencoder_metrics_summary.csv`
-- `results/autoencoder_training_history.csv` — per-epoch training and validation losses
-- `results/autoencoder_representative_outputs.csv` — actual feature rows, anomaly scores, threshold decisions and ground-truth labels
-- `results/feature_shift_psi_by_year.csv` — feature-level Population Stability Index
-- `results/dataset_inventory.csv` — row and label counts for all 20 files
-- `results/training_inventory.csv`, `results/test_inventory.csv`
-- `results/notebook_execution_audit.csv`
-
-### Sample-based mean ROC-AUC
-
-| Model | IID | NEAR | FAR |
-|---|---:|---:|---:|
-| HBOS | 0.745 | 0.890 | 0.584 |
-| Isolation Forest | 0.300 | 0.213 | 0.232 |
-| PCA Reconstruction | 0.776 | 0.389 | 0.239 |
-| Robust Z-Score | 0.657 | 0.477 | 0.554 |
-| PyTorch Autoencoder | 0.809 | 0.423 | 0.252 |
-
-These are results from this repository's executed, sample-based implementation. They are not presented as the published paper's benchmark numbers. Each test year is represented by a stratified 10,000-row sample rather than the complete source file. Repeat with larger/full test sets and additional seeds before treating the results as final thesis estimates. Latency depends on hardware and runtime.
-
-## Setup
-
-Python 3.10+ is recommended.
+Use Python 3.10 or later. Create and activate a virtual environment:
 
 ```bash
 python -m venv .venv
@@ -127,25 +83,57 @@ source .venv/bin/activate
 # Windows PowerShell
 # .venv\Scripts\Activate.ps1
 
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-## Run the experiment from Python
+## Run the complete five-model experiment
 
-Run from the repository root:
+Run this command from the repository root:
 
 ```bash
-python -m src.run_experiment --data-dir data --output-dir results --samples-per-year 10000 --seeds 42 123 2025
-
-# Run only the PyTorch autoencoder extension (faster than rerunning all five models)
-python -m src.run_autoencoder_experiment --data-dir data --output-dir results_dl --samples-per-year 10000 --seeds 42 123 2025
+python -m src.run_experiment \
+  --data-dir data \
+  --output-dir results_reproduced \
+  --samples-per-year 10000 \
+  --seeds 42 123 2025
 ```
 
-For a larger experiment, increase `--samples-per-year`. Use caution with RAM when increasing sample size because one-hot encoding expands the feature matrix.
+This is the primary reproduction command. It trains and evaluates all five models in one run and writes per-year/per-seed metrics, a grouped summary, and autoencoder training history to the specified output directory.
+
+For a smaller smoke test, use a lower sample count and one seed:
+
+```bash
+python -m src.run_experiment \
+  --data-dir data \
+  --output-dir results_smoke \
+  --samples-per-year 1000 \
+  --seeds 42
+```
+
+A smoke test verifies the pipeline path but does not reproduce the reported 10,000-row experiment.
+
+### Run only the autoencoder
+
+```bash
+python -m src.run_autoencoder_experiment \
+  --data-dir data \
+  --output-dir results_autoencoder_reproduced \
+  --samples-per-year 10000 \
+  --seeds 42 123 2025
+```
+
+This focused runner is useful for iterating on the deep-learning model. It is not a replacement for the complete five-model run when reproducing the comparative experiment.
 
 ## Run the notebooks
 
-Open the repository root in JupyterLab or VS Code, then execute notebooks in order:
+Launch Jupyter from the repository root:
+
+```bash
+jupyter lab
+```
+
+Run the notebooks in numerical order:
 
 1. `01_data_exploration.ipynb`
 2. `02_preprocessing.ipynb`
@@ -155,38 +143,30 @@ Open the repository root in JupyterLab or VS Code, then execute notebooks in ord
 6. `06_comparative_analysis.ipynb`
 7. `07_autoencoder_deep_learning.ipynb`
 
-The notebooks are saved with their executed cell outputs. Notebook 05 reads the saved metrics generated by the experiment runner; rerun the CLI command first if you want to refresh the experiment.
+Some analysis notebooks read saved result files. Run the relevant experiment runner first if you want to refresh those outputs. Notebook PDF exports in `reports/` should be regenerated after changing notebook content or outputs.
 
-## Run the Python alternatives
+## Results and outputs
 
-The `scripts/` directory contains `.py` exports corresponding to the notebooks, including `07_autoencoder_deep_learning.py` and `run_autoencoder_experiment.py`. The primary standalone entry point is `src/run_experiment.py`. The shared reusable implementation is `src/research_pipeline.py`.
+The experiment runner writes:
 
-## PDFs
+- `metrics_by_year_seed.csv` — one row per model, test year, and seed.
+- `metrics_summary.csv` — mean and standard deviation summaries by model and temporal split.
+- `autoencoder_training_history.csv` — per-epoch training and validation loss for the autoencoder.
 
-The `reports/` directory contains a PDF export for each notebook and a combined `All_Executed_Notebooks.pdf` (now 19 pages). The PDFs include notebook narrative, code cells, available text outputs/tables, and relevant saved plots.
+Other analysis artifacts in the repository may include dataset inventories, feature-shift statistics, representative predictions, plots, and notebook PDF exports. These are saved outputs from the corresponding analysis steps; do not assume that every such artifact is regenerated by the single CLI command above.
 
-## Git setup
+## Reproducibility notes
 
-```bash
-git init
-git add .
-git commit -m "Initial AnoShift research project"
-```
-
-Create a new empty GitHub repository, then connect and push:
-
-```bash
-git branch -M main
-git remote add origin https://github.com/<YOUR-USERNAME>/<YOUR-REPOSITORY>.git
-git push -u origin main
-```
-
-The largest included dataset file is below GitHub's standard 100 MB per-file limit in this supplied package. The repository is nevertheless large because it includes all source data. If you later add larger files, use Git LFS or an external dataset release.
+- Run commands from the repository root.
+- Keep the data files in the directory passed through `--data-dir`.
+- Record the Python and package versions used for a final reproduction.
+- Preserve the selected seeds and sample sizes when comparing runs.
+- A successful smoke test is not evidence that the full experiment has completed.
+- The saved outputs currently in the repository should be treated as the recorded experiment artifacts; independently rerun the full command before claiming that the current code has reproduced them.
 
 ## References
 
-- AnoShift source repository: https://github.com/bit-ml/AnoShift
-- AnoShift paper / benchmark: NeurIPS 2022, *A Benchmark for Anomaly Detection in Time Series* (see the official AnoShift repository for the canonical paper citation and split details).
-- Dataset landing page: https://zenodo.org/records/7311018
+- Dragoi, M., Burceanu, E., Haller, E., Manolache, A., & Brad, F. *AnoShift: A distribution shift benchmark for unsupervised anomaly detection*. Zenodo (2022). <https://doi.org/10.5281/zenodo.7311018>
+- Official benchmark repository: <https://github.com/bit-ml/AnoShift>
 
-See `DATASET_NOTICE.md` for provenance and redistribution notes.
+See [DATASET_NOTICE.md](DATASET_NOTICE.md) for dataset attribution and license information.
