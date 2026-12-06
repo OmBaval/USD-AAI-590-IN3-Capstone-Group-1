@@ -1,0 +1,11 @@
+year,split,file,sample_rows,normal,anomaly
+2006,IID,2006_subset_valid.csv.gz,10000,1071,8929
+2007,IID,2007_subset_valid.csv.gz,10000,7221,2779
+2008,IID,2008_subset_valid.csv.gz,10000,8006,1994
+2009,IID,2009_subset_valid.csv.gz,10000,7328,2672
+2010,IID,2010_subset_valid.csv.gz,10000,5345,4655
+2011,NEAR,2011_subset.csv.gz,10000,2680,7320
+2012,NEAR,2012_subset.csv.gz,10000,3210,6790
+2013,NEAR,2013_subset.csv.gz,10000,1951,8049
+2014,FAR,2014_subset.csv.gz,10000,1413,8587
+2015,FAR,2015_subset.csv.gz,10000,1426,8574
