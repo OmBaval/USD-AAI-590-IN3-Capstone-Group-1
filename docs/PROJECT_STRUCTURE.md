@@ -1,11 +1,11 @@
-# Project structure and workflow
+# Project structure
 
-- `data/`: the 20 original compressed dataset files.
-- `notebooks/`: executed analysis, preprocessing, drift, model, evaluation and comparison notebooks.
-- `scripts/`: Python exports of each notebook plus shared pipeline and runner.
-- `src/`: reusable Python implementation and CLI experiment runner.
-- `results/`: source inventory, PSI values, model-level/year-level metrics and execution audit.
-- `plots/`: saved visualizations.
-- `reports/`: PDF versions of notebooks.
-
-Recommended workflow: environment setup → Notebook 01 → Notebook 02 → Notebook 03 → Notebook 04 → run `python -m src.run_experiment ...` → Notebook 05 → Notebook 06.
+- `data/`: 20 supplied compressed CSV subset files (2006–2015).
+- `notebooks/`: seven executed notebooks, including the PyTorch autoencoder extension.
+- `scripts/`: Python equivalents and experiment runners.
+- `src/research_pipeline.py`: preprocessing, four classical detectors, and PyTorch autoencoder.
+- `src/run_experiment.py`: complete five-model experiment runner.
+- `src/run_autoencoder_experiment.py`: focused autoencoder experiment runner.
+- `results/`: original four-model results plus autoencoder metrics, training history, representative outputs, and five-model comparisons.
+- `plots/`: EDA, distribution-shift, latency, five-model ROC-AUC/FPR, and autoencoder training plots.
+- `reports/`: individual notebook PDF exports and combined executed-notebook PDF.
