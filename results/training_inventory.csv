@@ -1,0 +1,6 @@
+year,file,rows_read,normal_available,normal_sampled
+2006,2006_subset.csv.gz,466774,50000,10000
+2007,2007_subset.csv.gz,415471,300000,10000
+2008,2008_subset.csv.gz,374713,300000,10000
+2009,2009_subset.csv.gz,409402,299999,10000
+2010,2010_subset.csv.gz,561259,299997,10000
